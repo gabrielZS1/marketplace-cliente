@@ -26,6 +26,7 @@ import { showAlert } from "../services/alert";
 import { API_BASE_URL } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import useScreenScale from "../hooks/useScreenScale";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 export default function RegisterScreen({ navigation }) {
   const { s, insets } = useScreenScale();
@@ -307,6 +308,13 @@ export default function RegisterScreen({ navigation }) {
                 {loading ? "Criando conta..." : "Continuar"}
               </Text>
             </Pressable>
+
+            {/* Também exige o aceite dos termos acima (LGPD), como o cadastro por e-mail. */}
+            <GoogleSignInButton
+              label="Cadastrar com Google"
+              disabled={loading || !acceptedTerms}
+              style={{ marginTop: s(24, 16), opacity: acceptedTerms ? 1 : 0.5 }}
+            />
 
             <Pressable
               disabled={loading}

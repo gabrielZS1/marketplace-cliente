@@ -35,6 +35,7 @@ import DetailsScreen from './src/screens/DetailsScreen';
 import GiftCardDetailsScreen from "./src/screens/GiftCardDetailsScreen";
 import LoadingScreen from "./src/components/LoadingScreen";
 import IntroSplash from "./src/components/IntroSplash";
+import InstallAppPrompt from "./src/components/InstallAppPrompt";
 import BookingPendingScreen from './src/screens/BookingPendingScreen';
 import BottomTabBar from './src/components/BottomTabBar';
 import CreateReviewScreen from './src/screens/CreateReviewScreen';
@@ -206,7 +207,12 @@ export default function App() {
         <AlertProvider>
           <AuthProvider>
             <BootSignal onReady={() => setAuthReady(true)} />
-            <NavigationContainer ref={navigationRef}>
+            <NavigationContainer
+              ref={navigationRef}
+              // Web/PWA: o título da aba (e do app instalado) fica sempre "Glowly",
+              // em vez do nome interno da tela.
+              documentTitle={{ formatter: () => "Glowly" }}
+            >
               <Routes />
             </NavigationContainer>
           </AuthProvider>
@@ -219,7 +225,10 @@ export default function App() {
           ready={fontsLoaded && authReady}
           onFinish={() => setShowIntro(false)}
         />
-      ) : null}
+      ) : (
+        // Versão web (PWA): convite para instalar na tela de início.
+        <InstallAppPrompt />
+      )}
     </View>
     </SafeAreaProvider>
   );

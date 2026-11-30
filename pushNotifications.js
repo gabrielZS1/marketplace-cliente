@@ -15,6 +15,11 @@ Notifications.setNotificationHandler({
 });
 
 export async function registerForPushNotificationsAsync() {
+  // Na web (PWA) o token de push do Expo não existe: notificação no navegador
+  // precisa de Web Push (VAPID) no backend. Até lá, a web fica sem push e sem
+  // pedir permissão à toa.
+  if (Platform.OS === 'web') return null;
+
   // notificação push só funciona em dispositivo físico, nunca em emulador
   if (!Device.isDevice) {
     logger.warn('Push notifications só funcionam em dispositivo físico');

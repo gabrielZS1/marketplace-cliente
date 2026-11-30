@@ -191,6 +191,34 @@ export function login(email, password) {
   });
 }
 
+// "Entrar com Google": troca o ID token do Google pela sessão do Glowly.
+// Sem "role", uma conta nova é criada como cliente.
+export function loginWithGoogle(idToken) {
+  return request("/api/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ idToken }),
+  });
+}
+
+// Rotas de notificação da versão web (PWA) — usadas por src/services/webPush.js.
+export function webPushApi(token) {
+  return {
+    getConfig: () => request("/api/push/web/config", {}, token),
+    save: (subscription) =>
+      request(
+        "/api/push/web/subscriptions",
+        { method: "POST", body: JSON.stringify(subscription) },
+        token,
+      ),
+    remove: (endpoint) =>
+      request(
+        "/api/push/web/subscriptions/remove",
+        { method: "POST", body: JSON.stringify({ endpoint }) },
+        token,
+      ),
+  };
+}
+
 export function register(name, email, phone, password, acceptedTerms) {
   return request("/api/auth/register", {
     method: "POST",

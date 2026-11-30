@@ -14,6 +14,7 @@ import { Mail, Lock, Eye, EyeOff } from "lucide-react-native";
 import { showAlert } from "../services/alert";
 import { useAuth } from "../contexts/AuthContext";
 import useScreenScale from "../hooks/useScreenScale";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 
 
@@ -191,8 +192,7 @@ export default function LoginScreen({ navigation }) {
               </Text>
             </Pressable>
 
-            {/* O botão "Login com Google" ficava aqui, mas não fazia nada ao tocar.
-                Volta quando o login com Google do app do cliente for implementado. */}
+            <GoogleSignInButton disabled={loading} style={{ marginTop: s(24, 16) }} />
 
             <Pressable
               disabled={loading}

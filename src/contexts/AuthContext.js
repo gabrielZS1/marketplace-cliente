@@ -1,16 +1,21 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import secureStorage from "../services/secureStorage";
 import logger from "../services/logger";
 import {
   login as loginApi,
+  loginWithGoogle as loginWithGoogleApi,
   register as registerApi,
   logoutRequest,
   deleteAccountRequest,
   registerAuthHandlers,
   updatePushToken,
+  webPushApi,
 } from "../services/api";
 import { registerForPushNotificationsAsync } from "../../pushNotifications";
+import { consumeGoogleRedirect, signInWithGoogle as googleSignIn } from "../services/googleSignIn";
+import { disableWebPush, syncWebPush } from "../services/webPush";
 
 const AuthContext = createContext(null);
 
@@ -19,6 +24,11 @@ const REFRESH_KEY = "@glowly:refreshToken";
 const USER_KEY = "@glowly:user";
 
 async function setupPushNotifications(token) {
+  // Versão web (PWA): Web Push, só se a pessoa já permitiu neste navegador.
+  if (Platform.OS === "web") {
+    await syncWebPush(webPushApi(token));
+    return;
+  }
   try {
     const pushToken = await registerForPushNotificationsAsync();
     if (pushToken) {
@@ -60,6 +70,8 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [refreshToken, setRefreshToken] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Erro vindo da volta do login com Google na web (mostrado na tela de login).
+  const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
     loadStoredAuth();
@@ -93,6 +105,20 @@ export function AuthProvider({ children }) {
 
   async function loadStoredAuth() {
     try {
+      // Web: voltando da tela de login do Google (ver services/googleSignIn.web.js).
+      const googleRedirect = consumeGoogleRedirect();
+      if (googleRedirect?.idToken) {
+        try {
+          const data = await loginWithGoogleApi(googleRedirect.idToken);
+          await persist(data);
+          return;
+        } catch (err) {
+          setAuthError(err?.message || "Não foi possível entrar com o Google.");
+        }
+      } else if (googleRedirect?.error) {
+        setAuthError(googleRedirect.error);
+      }
+
       await migrateLegacyAuth();
 
       const storedToken = await secureStorage.getItem(TOKEN_KEY);
@@ -130,6 +156,17 @@ export function AuthProvider({ children }) {
     await persist(data);
   }
 
+  // Celular: abre o Google e entra. Web: a página vai para o Google e volta pelo
+  // loadStoredAuth(). Devolve false se a pessoa cancelou.
+  async function signInWithGoogle() {
+    setAuthError(null);
+    const google = await googleSignIn();
+    if (!google) return false;
+    const data = await loginWithGoogleApi(google.idToken);
+    await persist(data);
+    return true;
+  }
+
   async function signUp(name, email, phone, password, acceptedTerms) {
     const data = await registerApi(name, email, phone, password, acceptedTerms);
     await persist(data);
@@ -157,6 +194,10 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
+    // Web: este navegador para de receber os avisos da conta que está saindo.
+    if (Platform.OS === "web" && token) {
+      await disableWebPush(webPushApi(token));
+    }
     if (refreshToken) {
       try {
         await logoutRequest(refreshToken);
@@ -177,6 +218,9 @@ export function AuthProvider({ children }) {
         token,
         loading,
         signIn,
+        signInWithGoogle,
+        authError,
+        clearAuthError: () => setAuthError(null),
         signUp,
         signOut,
         deleteAccount,
