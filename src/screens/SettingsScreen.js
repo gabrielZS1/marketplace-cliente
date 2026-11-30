@@ -7,6 +7,7 @@ import {
   Switch,
   Linking,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
@@ -22,6 +23,7 @@ import {
   ShieldOff,
   FileText,
   ShieldCheck,
+  Download,
 } from "lucide-react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
@@ -34,10 +36,18 @@ import {
   listBlockedUsers,
   unblockUser,
   API_BASE_URL,
+  webPushApi,
 } from "../services/api";
 import { registerForPushNotificationsAsync } from "../../pushNotifications";
+import {
+  disableWebPush,
+  enableWebPush,
+  isWebPushActive,
+  webPushSupport,
+} from "../services/webPush";
 import { showConfirm, showAlert } from "../services/alert";
 import AddressField from "../components/AddressField";
+import { openInstallGuide, useCanInstallApp } from "../components/InstallAppPrompt";
 import { SettingsSkeleton } from "../components/skeletons";
 import logger from "../services/logger";
 import { colors } from "../theme";
@@ -71,6 +81,7 @@ function SectionTitle({ children }) {
 
 export default function SettingsScreen({ navigation }) {
   const { user, token, signOut } = useAuth();
+  const canInstall = useCanInstallApp();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -83,7 +94,10 @@ export default function SettingsScreen({ navigation }) {
     try {
       const [me, notifPerm, locPerm, blocked] = await Promise.all([
         getMe(token).catch(() => null),
-        Notifications.getPermissionsAsync(),
+        // Web: "ligado" = este navegador está mesmo inscrito no Web Push.
+        Platform.OS === "web"
+          ? isWebPushActive().then((active) => ({ status: active ? "granted" : "denied" }))
+          : Notifications.getPermissionsAsync(),
         Location.getForegroundPermissionsAsync(),
         listBlockedUsers(token).catch(() => []),
       ]);
@@ -104,8 +118,39 @@ export default function SettingsScreen({ navigation }) {
     }, [loadStatuses]),
   );
 
+  // Versão web (PWA): Web Push neste navegador.
+  async function toggleWebNotifications(next) {
+    if (next && webPushSupport() === "needs-install") {
+      showAlert(
+        "Instale o app primeiro",
+        "No iPhone, os avisos só chegam com a Glowly instalada na tela de início.",
+        openInstallGuide,
+      );
+      return;
+    }
+    setNotifBusy(true);
+    try {
+      if (next) {
+        await enableWebPush(webPushApi(token));
+        setNotifEnabled(true);
+      } else {
+        await disableWebPush(webPushApi(token));
+        setNotifEnabled(false);
+      }
+    } catch (error) {
+      setNotifEnabled(false);
+      showAlert("Notificações", error?.message || "Não foi possível ativar os avisos.");
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
   async function toggleNotifications(next) {
     if (notifBusy) return;
+    if (Platform.OS === "web") {
+      await toggleWebNotifications(next);
+      return;
+    }
     setNotifBusy(true);
     try {
       if (next) {
@@ -166,6 +211,21 @@ export default function SettingsScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 48 }}
         >
+          {/* Só na versão web (PWA) e enquanto o app não foi instalado. */}
+          {canInstall ? (
+            <>
+              <SectionTitle>APP</SectionTitle>
+              <View className="rounded-2xl bg-surface-alt overflow-hidden">
+                <Row
+                  icon={Download}
+                  label="Instalar o app"
+                  value="Adicionar a Glowly à tela de início"
+                  onPress={openInstallGuide}
+                />
+              </View>
+            </>
+          ) : null}
+
           <SectionTitle>CONTA</SectionTitle>
           <View className="rounded-2xl bg-surface-alt overflow-hidden">
             <Row icon={UserIcon} label="Nome" value={name} />

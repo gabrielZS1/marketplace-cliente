@@ -65,12 +65,14 @@
         }
       ],
       "expo-secure-store",
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "eas": {
         "projectId": "6146f678-589f-4b70-b46e-7911397f3505"
-      }
+      },
+      "googleWebClientId": "900868626974-5n8v2hb952jij4udgkn6lh3h3reshe5h.apps.googleusercontent.com"
     },
     "owner": "gabrielzs1"
   }
