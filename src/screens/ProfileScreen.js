@@ -93,8 +93,7 @@ export default function ProfileScreen({ navigation }) {
     {
       icon: Heart,
       label: "Favoritos",
-      onPress: () =>
-        showAlert("Em breve", "Os favoritos ainda estão sendo preparados."),
+      onPress: () => navigation.navigate("Favorites"),
     },
     {
       icon: HelpCircle,
