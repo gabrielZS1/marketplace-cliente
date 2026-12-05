@@ -15,6 +15,7 @@ import { showAlert } from "../services/alert";
 import { useAuth } from "../contexts/AuthContext";
 import useScreenScale from "../hooks/useScreenScale";
 import GoogleSignInButton from "../components/GoogleSignInButton";
+import { hasPendingBusiness } from "../services/sharedLink";
 
 
 
@@ -100,6 +101,18 @@ export default function LoginScreen({ navigation }) {
             >
               Login
             </Text>
+
+            {/* Veio de um link de estabelecimento: depois de entrar, ele abre sozinho. */}
+            {hasPendingBusiness() ? (
+              <View
+                className="mb-6 rounded-2xl bg-brand-tint px-4 py-3"
+                style={{ marginTop: -s(16, 8) }}
+              >
+                <Text className="text-sm font-semibold text-brand-dark">
+                  Entre ou crie sua conta para ver o estabelecimento que compartilharam com você.
+                </Text>
+              </View>
+            ) : null}
 
             <View className="flex-row items-center border-b border-neutral-300 pb-3">
               <Mail size={20} color="#9ca3af" />

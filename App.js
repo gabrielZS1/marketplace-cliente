@@ -39,19 +39,44 @@ import InstallAppPrompt from "./src/components/InstallAppPrompt";
 import BookingPendingScreen from './src/screens/BookingPendingScreen';
 import BottomTabBar from './src/components/BottomTabBar';
 import CreateReviewScreen from './src/screens/CreateReviewScreen';
+import FavoritesScreen from './src/screens/FavoritesScreen';
 
 import { View } from 'react-native';
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { navigationRef } from "./src/navigation/navigationRef";
 import { useNotificationNavigation } from "./src/hooks/useNotificationNavigation";
 import { initMonitoring } from "./src/services/monitoring";
+import { captureSharedLink, takePendingBusiness } from "./src/services/sharedLink";
 
 // Relatório de falhas: liga só em produção com EXPO_PUBLIC_SENTRY_DSN definido.
 initMonitoring();
 
+// Aberto por um link compartilhado (/estabelecimento/<id>): guarda antes de tudo.
+captureSharedLink();
+
 // Toque numa notificação de agendamento confirmado/recusado abre "Agendamentos".
 function NotificationNavigation() {
   useNotificationNavigation();
+  return null;
+}
+
+// Já logado (ou acabou de entrar): abre o estabelecimento do link compartilhado.
+function SharedLinkNavigation() {
+  useEffect(() => {
+    const businessId = takePendingBusiness();
+    if (!businessId) return undefined;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (navigationRef.isReady()) {
+        clearInterval(timer);
+        navigationRef.navigate("BusinessDetail", { businessId });
+      } else if (tries > 50) {
+        clearInterval(timer);
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
   return null;
 }
 
@@ -143,6 +168,7 @@ function Routes() {
   return (
     <>
     {token ? <NotificationNavigation /> : null}
+    {token ? <SharedLinkNavigation /> : null}
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {token ? (
         <>
@@ -165,6 +191,7 @@ function Routes() {
           <Stack.Screen name="CreateReview" component={CreateReviewScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+          <Stack.Screen name="Favorites" component={FavoritesScreen} />
         </>
       ) : (
         <>

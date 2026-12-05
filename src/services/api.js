@@ -339,6 +339,19 @@ export function listBlockedUsers(token) {
   return request("/api/users/me/blocks", {}, token);
 }
 
+// Favoritos (coração na página do estabelecimento).
+export function listFavorites(token) {
+  return request("/api/users/me/favorites", {}, token);
+}
+
+export function addFavorite(token, businessId) {
+  return request(`/api/users/me/favorites/${businessId}`, { method: "PUT" }, token);
+}
+
+export function removeFavorite(token, businessId) {
+  return request(`/api/users/me/favorites/${businessId}`, { method: "DELETE" }, token);
+}
+
 export function cancelAppointment(appointmentId, token) {
   return request(
     `/api/appointments/${appointmentId}/cancel`,
