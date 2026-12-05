@@ -36,9 +36,11 @@ function ServiceRow({ service, onBook }) {
         <Text className="text-sm font-bold text-neutral-950">
           {service.name}
         </Text>
-        <Text className="text-xs text-neutral-500 mt-0.5">
-          {service.description || "Serviços populares"}
-        </Text>
+        {service.description ? (
+          <Text className="text-xs text-neutral-500 mt-0.5">
+            {service.description}
+          </Text>
+        ) : null}
       </View>
 
       <View className="items-end">
@@ -154,8 +156,17 @@ export default function BusinessDetailScreen({ navigation, route }) {
   const thumbnails = rest.slice(0, 4);
   const extraCount = rest.length - thumbnails.length;
 
+  // Populares = os mais agendados do estabelecimento (o servidor calcula). As abas só
+  // aparecem quando há populares E outros; senão a lista mostra todos os serviços —
+  // o cliente nunca abre o estabelecimento numa aba vazia.
+  const hasPopular = services.some((s) => s.popular);
+  const hasOthers = services.some((s) => !s.popular);
+  const showServiceTabs = hasPopular && hasOthers;
+
   const filteredServices = services
-    .filter((s) => (servicesFilter === "popular" ? s.popular : !s.popular))
+    .filter((s) =>
+      !showServiceTabs ? true : servicesFilter === "popular" ? s.popular : !s.popular,
+    )
     .filter(
       (s) => !search || s.name.toLowerCase().includes(search.toLowerCase()),
     );
@@ -319,6 +330,7 @@ export default function BusinessDetailScreen({ navigation, route }) {
             />
           </View>
 
+          {showServiceTabs ? (
           <View className="flex-row gap-2 mb-5">
             <Pressable
               onPress={() => setServicesFilter("popular")}
@@ -341,11 +353,14 @@ export default function BusinessDetailScreen({ navigation, route }) {
               </Text>
             </Pressable>
           </View>
+          ) : null}
 
           <Text className="text-lg font-bold text-neutral-950 mb-2">
-            {servicesFilter === "popular"
-              ? "Serviços populares"
-              : "Outros serviços"}
+            {!showServiceTabs
+              ? "Serviços"
+              : servicesFilter === "popular"
+                ? "Serviços populares"
+                : "Outros serviços"}
           </Text>
 
           {filteredServices.length === 0 ? (
