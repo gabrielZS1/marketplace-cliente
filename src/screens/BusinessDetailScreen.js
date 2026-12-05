@@ -104,7 +104,7 @@ function ServiceRow({ service, onBook }) {
   const canExpand = description.length > 20;
 
   return (
-    <View className="flex-row items-center py-3.5 border-b border-neutral-100">
+    <View className="flex-row items-center py-3.5 border-b border-neutral-200">
       <View className="flex-1 pr-3">
         <Text className="text-[13px] font-bold text-neutral-950">{service.name}</Text>
         {description ? (
@@ -160,7 +160,7 @@ function ServiceSection({ section, collapsed, onToggle, onBook }) {
         accessibilityRole="button"
         accessibilityState={{ expanded: !collapsed }}
       >
-        <Text className="text-[15px] font-semibold text-neutral-950 uppercase tracking-wide">
+        <Text className="text-[15px] font-bold text-neutral-950 uppercase tracking-wide">
           {section.title}
         </Text>
         {collapsed ? (
@@ -180,7 +180,10 @@ function ServiceSection({ section, collapsed, onToggle, onBook }) {
               onPress={() => setShowAll((v) => !v)}
               className="flex-row items-center py-3"
             >
-              <Text className="text-[11px] font-semibold text-neutral-500 tracking-wide">
+              <Text
+                className="text-[11px] text-neutral-500 tracking-wide"
+                style={{ fontFamily: "Poppins_600SemiBold" }}
+              >
                 {showAll
                   ? "MOSTRAR MENOS"
                   : `MOSTRAR TODOS OS SERVIÇOS (${section.items.length})`}
@@ -431,7 +434,7 @@ export default function BusinessDetailScreen({ navigation, route }) {
 
           <View
             className="absolute left-5 right-5 flex-row items-center justify-between"
-            style={{ top: Math.max(insets.top + 8, 56) }}
+            style={{ top: Math.max(insets.top + 12, 16) }}
           >
             <RoundButton onPress={handleBack} label="Voltar">
               <ArrowLeft color="#0a0a0a" size={20} />
