@@ -46,20 +46,58 @@ export function updatePushToken(token, expoPushToken) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Renovação automática da sessão
+//
+// O token de acesso dura ~30 min; o de renovação, 30 dias (renovado a cada uso).
+//  - Uma renovação por vez: a Home pede várias coisas juntas, e o backend invalida o
+//    token de renovação já usado. Duas renovações paralelas faziam a segunda ser
+//    recusada e DERRUBAVAM a sessão — por isso todas esperam a mesma.
+//  - Só sai da conta se o SERVIDOR recusar a renovação. Sem internet ou servidor
+//    acordando (Render) não desloga ninguém.
+// ---------------------------------------------------------------------------
+let refreshing = null;
+
+function refreshSession() {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const refreshToken = await authHandlers.getRefreshToken();
+      if (!refreshToken) {
+        const error = new Error("Sessão expirada. Faça login novamente.");
+        error.authFailed = true;
+        throw error;
+      }
+      try {
+        const refreshed = await refreshTokenRequest(refreshToken);
+        await authHandlers.onTokensRefreshed(refreshed);
+        return refreshed.token;
+      } catch (err) {
+        // err.status existe quando o servidor respondeu (token inválido/expirado/revogado).
+        if (err?.status) err.authFailed = true;
+        throw err;
+      }
+    })().finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
+}
+
 async function request(path, options = {}, token = null, isRetry = false) {
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
       signal: controller.signal,
     });
@@ -73,36 +111,36 @@ async function request(path, options = {}, token = null, isRetry = false) {
   }
 
   if (response.status === 401 && !isRetry && token) {
-    const refreshToken = await authHandlers.getRefreshToken();
-
-    if (refreshToken) {
-      try {
-        const refreshed = await refreshTokenRequest(refreshToken);
-        await authHandlers.onTokensRefreshed(refreshed);
-
-        return request(path, options, refreshed.token, true);
-      } catch (refreshError) {
+    try {
+      const newToken = await refreshSession();
+      return request(path, options, newToken, true);
+    } catch (refreshError) {
+      if (refreshError?.authFailed) {
         await authHandlers.onRefreshFailed();
         throw new Error("Sessão expirada. Faça login novamente.");
       }
+      // Sem conexão durante a renovação: mantém a pessoa logada.
+      throw new Error("Não foi possível conectar. Verifique sua internet.");
     }
   }
 
   if (!response.ok) {
-  const text = await response.text();
-  let message = `Erro HTTP ${response.status}`;
+    const text = await response.text();
+    let message = `Erro HTTP ${response.status}`;
 
-  if (text) {
-    try {
-      const parsed = JSON.parse(text);
-      message = parsed.message || parsed.error || text;
-    } catch {
-      message = text;
+    if (text) {
+      try {
+        const parsed = JSON.parse(text);
+        message = parsed.message || parsed.error || text;
+      } catch {
+        message = text;
+      }
     }
-  }
 
-  throw new Error(message);
-}
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
 
   if (response.status === 204) {
     return null;
@@ -138,6 +176,8 @@ function refreshTokenRequest(refreshToken) {
   return request("/api/auth/refresh", {
     method: "POST",
     body: JSON.stringify({ refreshToken }),
+    // O servidor pode estar "acordando" (Render): dá mais tempo que o normal.
+    timeoutMs: 60000,
   });
 }
 
